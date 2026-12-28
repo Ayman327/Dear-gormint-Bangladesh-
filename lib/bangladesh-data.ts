@@ -38,6 +38,7 @@ export interface PotholeRecord {
   stillThereVotes: number;
   fixedVotes: number;
   hasPhoto: boolean;
+  photoUrl?: string;
   photoPreview?: string;
   notes?: string;
   isPublic: boolean;
@@ -58,6 +59,9 @@ export interface CitizenIncidentRecord {
   anonymous: boolean;
   reporterAlias: string;
   upvotes: number;
+  hasPhoto?: boolean;
+  photoUrl?: string;
+  photoPreview?: string;
   isPublic: boolean;
   createdAtMs: number;
   updatedAtMs: number;

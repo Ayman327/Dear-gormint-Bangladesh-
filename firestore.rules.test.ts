@@ -22,11 +22,16 @@ test('firestore.rules enforces all Dirty Dozen structural security invariants', 
     );
   }
 
-  // 3. Verified email guard for standard writes & admin check
+  // 3. Verified email guard for admin/private data + contributor guard for anonymous public writes
   assert.ok(rules.includes('request.auth.token.email_verified == true'));
+  assert.ok(rules.includes("request.auth.token.firebase.sign_in_provider == 'anonymous'"));
+  assert.ok(rules.includes('function isContributor()'));
 
-  // 4. Path ID hardening & strict hasOnly / hasAll key allowlisting
+  // 4. Path ID hardening, strict photoUrl validation & hasOnly / hasAll key allowlisting
   assert.ok(rules.includes('function isValidId(id)'));
+  assert.ok(rules.includes('function isValidPhotoUrl(url)'));
+  assert.ok(rules.includes('firebasestorage'));
+  assert.ok(rules.includes("'photoUrl'"));
   assert.ok(rules.includes('.keys().hasAll('));
   assert.ok(rules.includes('.keys().hasOnly('));
   assert.ok(rules.includes('.affectedKeys().hasOnly('));

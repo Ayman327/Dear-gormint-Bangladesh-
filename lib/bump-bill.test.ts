@@ -4,18 +4,20 @@ import {
   BUMP_TARIFF,
   aggregateDistrictStats,
   calculateBumpBill,
+  computeSiteTotals,
   draftAuthorityEmail,
   draftRideComplaintEmail,
   findNearestDistrict,
   formatBdt,
   formatCompactCount,
   formatSouthAsianNumber,
+  isValidFirebaseStorageUrl,
   isWithinBangladeshBounds,
   resolveAuthorityForSpot,
   validateIncidentInput,
   validatePotholeInput,
 } from './bump-bill';
-import { BANGLADESH_DISTRICTS, SEED_POTHOLES } from './bangladesh-data';
+import { BANGLADESH_DISTRICTS, SEED_INCIDENTS, SEED_POTHOLES } from './bangladesh-data';
 
 test('Bangladesh district registry covers all 64 districts and 8 divisions', () => {
   assert.equal(BANGLADESH_DISTRICTS.length, 64);
@@ -25,7 +27,6 @@ test('Bangladesh district registry covers all 64 districts and 8 divisions', () 
 
 test('calculateBumpBill computes BDT totals and applies bad-stretch surcharge correctly', () => {
   const mirpurRide = calculateBumpBill({ minor: 7, major: 5, severe: 2 });
-  // 7*10 + 5*50 + 2*200 + 250 = 70 + 250 + 400 + 250 = 970
   assert.equal(mirpurRide.totalJolts, 14);
   assert.equal(mirpurRide.surchargeApplied, true);
   assert.equal(mirpurRide.surchargeAmount, BUMP_TARIFF.badStretchSurcharge);
@@ -131,20 +132,105 @@ test('validation rejects invalid bounds or empty fields and accepts valid submis
   );
 });
 
-test('aggregateDistrictStats ranks Dhaka first and increments when new reports are added', () => {
-  const baseline = aggregateDistrictStats(SEED_POTHOLES);
-  assert.equal(baseline[0].district, 'Dhaka');
-  const dhakaBefore = baseline[0].totalPotholes;
+test('aggregateDistrictStats separates Live real counts from Demo basePotholes inflation', () => {
+  // Live mode with zero real docs returns empty clusters
+  assert.equal(aggregateDistrictStats([], false).length, 0);
 
-  const withNewSpot = aggregateDistrictStats([
-    ...SEED_POTHOLES,
-    {
-      ...SEED_POTHOLES[0],
-      id: 'local-test-1',
-      hitCount: 1,
-      source: 'local',
-    },
-  ]);
+  // Live mode with 1 real Dhaka doc reports exact count = 1 (no 18,420 inflation)
+  const liveClusters = aggregateDistrictStats(
+    [
+      {
+        ...SEED_POTHOLES[0],
+        id: 'live-dhk-1',
+        hitCount: 3,
+        source: 'firestore',
+      },
+    ],
+    false
+  );
+  assert.equal(liveClusters.length, 1);
+  assert.equal(liveClusters[0].district, 'Dhaka');
+  assert.equal(liveClusters[0].totalPotholes, 1);
+  assert.equal(liveClusters[0].totalJolts, 3);
+
+  // Demo mode includes 64 districts & basePotholes
+  const demoBaseline = aggregateDistrictStats(SEED_POTHOLES, true);
+  assert.equal(demoBaseline.length, 64);
+  assert.equal(demoBaseline[0].district, 'Dhaka');
+  const dhakaBefore = demoBaseline[0].totalPotholes;
+
+  const withNewSpot = aggregateDistrictStats(
+    [
+      ...SEED_POTHOLES,
+      {
+        ...SEED_POTHOLES[0],
+        id: 'local-test-1',
+        hitCount: 1,
+        source: 'local',
+      },
+    ],
+    true
+  );
   const dhakaAfter = withNewSpot.find((d) => d.district === 'Dhaka')!.totalPotholes;
   assert.equal(dhakaAfter, dhakaBefore + 1);
+});
+
+test('computeSiteTotals returns exact Firestore counts in Live mode without 11420 photo offset', () => {
+  const liveEmpty = computeSiteTotals({
+    potholes: SEED_POTHOLES,
+    incidents: SEED_INCIDENTS,
+    localOverrides: {},
+    demoMode: false,
+  });
+  assert.equal(liveEmpty.totalPotholes, 0);
+  assert.equal(liveEmpty.totalJolts, 0);
+  assert.equal(liveEmpty.totalContributors, 0);
+  assert.equal(liveEmpty.totalPhotos, 0);
+
+  const liveOne = computeSiteTotals({
+    potholes: [
+      {
+        ...SEED_POTHOLES[0],
+        id: 'fs-1',
+        reporterId: 'anon_user_1',
+        hitCount: 2,
+        hasPhoto: true,
+        photoUrl: 'https://firebasestorage.googleapis.com/v0/b/hypnic-cooler-0tpdm.firebasestorage.app/o/uploads%2Fpotholes%2Fanon_user_1%2Ffs-1.webp?alt=media',
+        source: 'firestore',
+      },
+    ],
+    incidents: [],
+    localOverrides: {},
+    demoMode: false,
+  });
+  assert.equal(liveOne.totalPotholes, 1);
+  assert.equal(liveOne.totalJolts, 2);
+  assert.equal(liveOne.totalContributors, 1);
+  assert.equal(liveOne.totalPhotos, 1);
+
+  const demoTotals = computeSiteTotals({
+    potholes: SEED_POTHOLES,
+    incidents: SEED_INCIDENTS,
+    localOverrides: {},
+    demoMode: true,
+  });
+  // No fake 11420 photo offset even in demo mode
+  assert.ok(demoTotals.totalPhotos < 100);
+  assert.ok(demoTotals.totalPotholes > 100000);
+});
+
+test('isValidFirebaseStorageUrl allows valid Firebase Storage URLs and rejects unsafe schemes/hosts', () => {
+  assert.equal(
+    isValidFirebaseStorageUrl(
+      'https://firebasestorage.googleapis.com/v0/b/hypnic-cooler-0tpdm.firebasestorage.app/o/uploads%2Fpotholes%2Fu1%2Fp1.webp?alt=media&token=abc'
+    ),
+    true
+  );
+  assert.equal(
+    isValidFirebaseStorageUrl('https://hypnic-cooler-0tpdm.firebasestorage.app/uploads/p1.jpg'),
+    true
+  );
+  assert.equal(isValidFirebaseStorageUrl('javascript:alert(1)'), false);
+  assert.equal(isValidFirebaseStorageUrl('data:image/png;base64,iVBORw0KGgo='), false);
+  assert.equal(isValidFirebaseStorageUrl('https://evil.example.com/photo.jpg'), false);
 });

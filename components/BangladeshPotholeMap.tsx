@@ -3,11 +3,11 @@
 import React, { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import {
+  Camera,
   CheckCircle2,
   Crosshair,
   LocateFixed,
   Mail,
-  MapPin,
   Plus,
   RotateCcw,
   Search,
@@ -18,7 +18,6 @@ import {
   BANGLADESH_DISTRICTS,
   BANGLADESH_DIVISIONS,
   ROAD_AUTHORITIES,
-  type PotholeRecord,
 } from '@/lib/bangladesh-data';
 import {
   BUMP_TARIFF,
@@ -52,20 +51,13 @@ interface BangladeshPotholeMapProps {
 
 const SSR_SAFE_NOW_MS = Date.UTC(2026, 11, 27, 10, 5, 0);
 
-const SSR_SAFE_NOW_MS = Date.UTC(2026, 11, 27, 10, 5, 0);
-
 export function BangladeshPotholeMap({
   mode,
   reportOpen,
   onReportOpenChange,
 }: BangladeshPotholeMapProps) {
-  const { potholes, confirmStillThere, voteFixed } = useDearGormintData();
-  const [nowMs, setNowMs] = useState(SSR_SAFE_NOW_MS);
-
-  React.useEffect(() => {
-    const timer = window.setTimeout(() => setNowMs(Date.now()), 0);
-    return () => window.clearTimeout(timer);
-  }, []);
+  const { potholes, confirmStillThere, voteFixed, demoMode, setDemoMode, t, locale } =
+    useDearGormintData();
   const [nowMs, setNowMs] = useState(SSR_SAFE_NOW_MS);
 
   React.useEffect(() => {
@@ -111,13 +103,16 @@ export function BangladeshPotholeMap({
 
   const filteredPotholes = useMemo(() => {
     return potholes.filter((p) => {
-      if (withPhotosOnly && !p.hasPhoto) return false;
+      if (withPhotosOnly && !(p.photoUrl || p.photoPreview || p.hasPhoto)) return false;
       if (!includeOlderSpots && p.status === 'fixed') return false;
       return true;
     });
   }, [potholes, withPhotosOnly, includeOlderSpots]);
 
-  const clusters = useMemo(() => aggregateDistrictStats(filteredPotholes), [filteredPotholes]);
+  const clusters = useMemo(
+    () => aggregateDistrictStats(filteredPotholes, demoMode),
+    [filteredPotholes, demoMode]
+  );
 
   const districtsByDivision = useMemo(() => {
     return BANGLADESH_DIVISIONS.map((div) => ({
@@ -202,7 +197,11 @@ export function BangladeshPotholeMap({
   const handleConfirmStillThere = async (id: string) => {
     const res = await confirmStillThere(id);
     if (res.ok) {
-      setStatusBanner('Confirmed still there (+1 jolt added to this spot).');
+      setStatusBanner(
+        locale === 'bn'
+          ? 'নিশ্চিত করা হয়েছে (+১ ঝাঁকুনি যোগ হয়েছে)।'
+          : 'Confirmed still there (+1 jolt added to this spot).'
+      );
       setTimeout(() => setStatusBanner(null), 3500);
     }
   };
@@ -210,21 +209,26 @@ export function BangladeshPotholeMap({
   const handleVoteFixed = async (id: string) => {
     const res = await voteFixed(id);
     if (res.ok) {
-      setStatusBanner('Repair verification logged (3 confirmations mark a spot Fixed).');
+      setStatusBanner(
+        locale === 'bn'
+          ? 'মেরামত নিশ্চিতকরণ যোগ হয়েছে (৩টি ভোটে স্পট সবুজ হবে)।'
+          : 'Repair verification logged (3 confirmations mark a spot Fixed).'
+      );
       setTimeout(() => setStatusBanner(null), 3500);
     }
   };
 
   const showIndividualSidebar = mapZoom >= 10 || Boolean(activeDistrictFilter);
+  const selectedPhotoSrc = selectedPothole?.photoUrl || selectedPothole?.photoPreview;
 
   return (
     <div
       className={`grid grid-cols-1 lg:grid-cols-[1fr_360px] overflow-hidden border border-[#242429] bg-[#111114] ${
-        mode === 'embedded' ? 'h-[640px] rounded-xl' : 'h-[calc(100vh-64px)] min-h-[600px]'
+        mode === 'embedded' ? 'h-[660px] rounded-xl' : 'h-[calc(100vh-64px)] min-h-[600px]'
       }`}
     >
       {/* Left: Interactive Leaflet Map */}
-      <div className="relative h-[380px] lg:h-full w-full overflow-hidden">
+      <div className="relative h-[360px] lg:h-full w-full overflow-hidden">
         <PotholeMapCanvas
           clusters={filteredClusters}
           potholes={filteredPotholes}
@@ -237,7 +241,12 @@ export function BangladeshPotholeMap({
           onClusterClick={handleClusterClick}
           onPotholeClick={(spot) => {
             setSelectedPotholeId(spot.id);
-            setFlyTarget({ lat: spot.lat, lng: spot.lng, zoom: Math.max(mapZoom, 13), nonce: Date.now() });
+            setFlyTarget({
+              lat: spot.lat,
+              lng: spot.lng,
+              zoom: Math.max(mapZoom, 13),
+              nonce: Date.now(),
+            });
           }}
           onPickCoords={(coords) => {
             setPickedCoords(coords);
@@ -247,35 +256,35 @@ export function BangladeshPotholeMap({
           }}
         />
 
-        {/* Top-left Filter Buttons (mirrors deargormint.com) */}
+        {/* Top-left Filter Buttons (spaced away from right Satellite toggle on narrow mobile viewports) */}
         <div
           role="group"
           aria-label="Filter potholes"
-          className="pointer-events-auto absolute left-14 top-3 z-[450] flex flex-wrap items-center gap-2"
+          className="pointer-events-auto absolute left-12 right-24 top-3 z-[450] flex flex-wrap items-center gap-1.5 sm:left-14 sm:gap-2"
         >
           <button
             type="button"
             aria-pressed={withPhotosOnly}
             onClick={() => setWithPhotosOnly((v) => !v)}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-md transition-colors whitespace-nowrap ${
+            className={`rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-semibold shadow-md transition-colors whitespace-nowrap ${
               withPhotosOnly
                 ? 'bg-[#f59e0b] text-[#111113]'
                 : 'bg-white/95 text-[#18181b] hover:bg-white'
             }`}
           >
-            With photos
+            {t.map.withPhotos}
           </button>
           <button
             type="button"
             aria-pressed={includeOlderSpots}
             onClick={() => setIncludeOlderSpots((v) => !v)}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-md transition-colors whitespace-nowrap ${
+            className={`rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-semibold shadow-md transition-colors whitespace-nowrap ${
               includeOlderSpots
                 ? 'bg-[#f59e0b] text-[#111113]'
                 : 'bg-white/95 text-[#18181b] hover:bg-white'
             }`}
           >
-            Include older spots
+            {t.map.includeOlder}
           </button>
         </div>
 
@@ -284,26 +293,26 @@ export function BangladeshPotholeMap({
           type="button"
           aria-pressed={satellite}
           onClick={() => setSatellite((s) => !s)}
-          className={`absolute right-3 top-3 z-[450] rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-md transition-colors whitespace-nowrap ${
+          className={`absolute right-3 top-3 z-[450] rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-semibold shadow-md transition-colors whitespace-nowrap ${
             satellite
               ? 'bg-[#111114] text-amber-400 ring-1 ring-amber-400/50'
               : 'bg-white/95 text-[#18181b] hover:bg-white'
           }`}
         >
-          {satellite ? 'Street map' : 'Satellite'}
+          {satellite ? t.map.streetMap : t.map.satellite}
         </button>
 
         {/* Location pick instruction bar */}
         {pickingLocation && (
-          <div className="absolute left-1/2 top-14 z-[500] flex -translate-x-1/2 items-center gap-3 rounded-full border border-amber-400/50 bg-[#141418]/95 px-4 py-2 text-xs font-medium text-amber-200 shadow-xl">
-            <Crosshair className="h-4 w-4 text-amber-400" />
-            <span>Click anywhere on the Bangladesh map to drop the pothole pin</span>
+          <div className="absolute left-1/2 top-16 z-[500] flex max-w-[92%] -translate-x-1/2 items-center gap-2.5 rounded-full border border-amber-400/50 bg-[#141418]/95 px-4 py-2 text-xs font-medium text-amber-200 shadow-xl">
+            <Crosshair className="h-4 w-4 shrink-0 text-amber-400" />
+            <span className="truncate">{t.map.pickInstruction}</span>
             <button
               type="button"
               onClick={() => setPickingLocation(false)}
-              className="rounded-full bg-[#27272f] px-2.5 py-0.5 text-[11px] text-white hover:bg-[#34343f]"
+              className="rounded-full bg-[#27272f] px-2.5 py-0.5 text-[11px] text-white hover:bg-[#34343f] shrink-0"
             >
-              Cancel
+              {t.map.cancel}
             </button>
           </div>
         )}
@@ -312,13 +321,13 @@ export function BangladeshPotholeMap({
         {statusBanner && (
           <div
             role="status"
-            className="absolute left-1/2 top-14 z-[500] -translate-x-1/2 rounded-full border border-emerald-500/40 bg-[#121815]/95 px-4 py-2 text-xs font-medium text-emerald-200 shadow-xl"
+            className="absolute left-1/2 top-16 z-[500] max-w-[92%] -translate-x-1/2 rounded-xl border border-emerald-500/40 bg-[#121815]/95 px-4 py-2 text-center text-xs font-medium text-emerald-200 shadow-xl"
           >
             {statusBanner}
           </div>
         )}
 
-        {/* Bottom-left Report Button on embedded map (mirrors deargormint.com) */}
+        {/* Bottom-left Report Button on embedded map */}
         {mode === 'embedded' && (
           <button
             type="button"
@@ -327,16 +336,16 @@ export function BangladeshPotholeMap({
               setPickingLocation(false);
               setReportModalOpen(true);
             }}
-            className="absolute bottom-8 left-3 z-[450] inline-flex items-center gap-1.5 rounded-full bg-[#f59e0b] px-4 py-2 text-xs font-bold text-[#111113] shadow-lg transition-colors hover:bg-[#fbbf24] whitespace-nowrap"
+            className="absolute bottom-7 left-3 z-[450] inline-flex items-center gap-1.5 rounded-full bg-[#f59e0b] px-4 py-2 text-xs font-bold text-[#111113] shadow-lg transition-colors hover:bg-[#fbbf24] whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-            Report a pothole
+            {t.map.reportBtn}
           </button>
         )}
 
         {/* Selected Pothole Detail Card Overlay */}
         {selectedPothole && (
-          <div className="absolute bottom-6 right-3 z-[500] w-[min(360px,calc(100%-24px))] rounded-xl border border-[#2f2f38] bg-[#141418]/96 p-4 text-[#eaeaea] shadow-2xl backdrop-blur-md">
+          <div className="absolute bottom-4 right-3 z-[500] max-h-[82%] w-[min(360px,calc(100%-24px))] overflow-y-auto rounded-xl border border-[#2f2f38] bg-[#141418]/96 p-4 text-[#eaeaea] shadow-2xl backdrop-blur-md">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="flex items-center gap-2 text-xs">
@@ -352,14 +361,14 @@ export function BangladeshPotholeMap({
                     }`}
                   >
                     {selectedPothole.status === 'fixed'
-                      ? 'Fixed'
+                      ? t.map.fixed
                       : `${selectedPothole.severity} pothole`}
                   </span>
                   <span aria-hidden="true" className="text-[#52525b]">
                     ·
                   </span>
                   <span className="font-mono text-[#f59e0b] tabular-nums">
-                    {selectedPothole.hitCount}× jolts
+                    {selectedPothole.hitCount}×
                   </span>
                   <span aria-hidden="true" className="text-[#52525b]">
                     ·
@@ -384,6 +393,18 @@ export function BangladeshPotholeMap({
               </button>
             </div>
 
+            {selectedPhotoSrc && (
+              <div className="mt-3 overflow-hidden rounded-lg border border-[#282832] bg-[#0d0d10]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={selectedPhotoSrc}
+                  alt={`Photo of pothole at ${selectedPothole.roadName}`}
+                  referrerPolicy="no-referrer"
+                  className="h-36 w-full object-cover"
+                />
+              </div>
+            )}
+
             {selectedPothole.notes && (
               <p className="mt-2.5 text-xs leading-relaxed text-[#d4d4d8]">
                 {selectedPothole.notes}
@@ -391,7 +412,7 @@ export function BangladeshPotholeMap({
             )}
 
             <div className="mt-3 rounded-lg border border-[#25252c] bg-[#0f0f12] px-3 py-2 text-xs">
-              <div className="text-[11px] text-[#8a8a94]">Responsible road authority</div>
+              <div className="text-[11px] text-[#8a8a94]">{t.map.authorityLabel}</div>
               <div className="font-semibold text-white">
                 {(ROAD_AUTHORITIES[selectedPothole.authorityCode] || ROAD_AUTHORITIES.RHD).name}
               </div>
@@ -404,7 +425,7 @@ export function BangladeshPotholeMap({
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#f59e0b] px-3 py-2 text-xs font-bold text-[#111113] transition-colors hover:bg-[#fbbf24] whitespace-nowrap"
               >
                 <Mail className="h-3.5 w-3.5" />
-                Draft authority email
+                {t.map.draftEmail}
               </button>
               <button
                 type="button"
@@ -413,7 +434,7 @@ export function BangladeshPotholeMap({
                 className="inline-flex items-center gap-1 rounded-lg border border-[#32323b] bg-[#1f1f26] px-2.5 py-2 text-xs font-medium text-white hover:bg-[#2a2a33] disabled:opacity-45 whitespace-nowrap"
               >
                 <ThumbsUp className="h-3.5 w-3.5 text-amber-400" />
-                Still there ({selectedPothole.stillThereVotes})
+                {t.map.stillThere} ({selectedPothole.stillThereVotes})
               </button>
               <button
                 type="button"
@@ -422,7 +443,7 @@ export function BangladeshPotholeMap({
                 className="inline-flex items-center gap-1 rounded-lg border border-[#32323b] bg-[#1f1f26] px-2.5 py-2 text-xs font-medium text-emerald-300 hover:bg-[#2a2a33] disabled:opacity-45 whitespace-nowrap"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                Fixed ({selectedPothole.fixedVotes}/3)
+                {t.map.fixedVote} ({selectedPothole.fixedVotes}/3)
               </button>
             </div>
           </div>
@@ -444,7 +465,7 @@ export function BangladeshPotholeMap({
                 aria-label="Search any city or district in Bangladesh"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search any city or district…"
+                placeholder={t.map.searchPlaceholder}
                 className="w-full rounded-lg border border-[#2a2a31] bg-[#19191e] py-2 pl-9 pr-3 text-sm text-white placeholder-[#71717a] focus:border-[#f59e0b] focus:outline-none"
               />
             </div>
@@ -473,7 +494,7 @@ export function BangladeshPotholeMap({
             }}
             className="w-full rounded-lg border border-[#2a2a31] bg-[#19191e] px-3 py-2 text-sm text-[#e4e4e7] focus:border-[#f59e0b] focus:outline-none"
           >
-            <option value="">Browse all 64 districts by division…</option>
+            <option value="">{t.map.browseDistricts}</option>
             {districtsByDivision.map((group) => (
               <optgroup
                 key={group.division}
@@ -493,29 +514,26 @@ export function BangladeshPotholeMap({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full border-2 border-purple-500 bg-[#141417]" />
-                Severe
+                {t.map.severe}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full border-2 border-red-500 bg-[#141417]" />
-                Major
+                {t.map.major}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full border-2 border-amber-500 bg-[#141417]" />
-                Minor
+                {t.map.minor}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full border-2 border-zinc-500 bg-[#141417]" />
-                Not reported 7+ days
+                {t.map.stale}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full border-2 border-emerald-500 bg-[#141417]" />
-                Fixed
+                {t.map.fixed}
               </span>
             </div>
-            <p className="text-[11px] leading-relaxed text-[#7c7c86]">
-              Numbers are potholes in that district; the ring shows severity. Tap one to zoom in.
-              Spots with 3 fixed confirmations turn green.
-            </p>
+            <p className="text-[11px] leading-relaxed text-[#7c7c86]">{t.map.legendHint}</p>
           </div>
         </div>
 
@@ -523,52 +541,83 @@ export function BangladeshPotholeMap({
         <div className="flex-1 overflow-y-auto px-4 py-3">
           {!showIndividualSidebar ? (
             <>
-              <div className="mb-2 flex items-center justify-between">
-                <h2 className="text-sm font-bold text-white">Areas with most potholes</h2>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-white">{t.map.areasTitle}</h2>
                 {selectedDivision && (
                   <button
                     type="button"
                     onClick={() => setSelectedDivision('')}
                     className="text-xs text-amber-400 hover:underline"
                   >
-                    Clear filter
+                    {t.map.clearFilter}
                   </button>
                 )}
               </div>
-              <ul className="divide-y divide-[#1f1f24]">
-                {filteredClusters.slice(0, 25).map((area, idx) => (
-                  <li key={area.district}>
+
+              {filteredClusters.length === 0 ? (
+                <div className="rounded-xl border border-[#24242b] bg-[#16161a] p-4 text-center">
+                  <div className="text-sm font-bold text-white">{t.map.emptyLiveTitle}</div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#9a9aa2]">
+                    {t.map.emptyLiveHint}
+                  </p>
+                  <div className="mt-3.5 flex flex-col gap-2">
                     <button
                       type="button"
-                      onClick={() => flyToDistrict(area.district)}
-                      className="flex w-full items-center justify-between gap-3 py-2.5 text-left transition-colors hover:bg-[#19191f] rounded-md px-1.5"
+                      onClick={() => {
+                        setReportStep('choose');
+                        setReportModalOpen(true);
+                      }}
+                      className="w-full rounded-lg bg-[#f59e0b] px-3 py-2 text-xs font-bold text-[#111113] hover:bg-[#fbbf24]"
                     >
-                      <div className="flex items-baseline gap-3 min-w-0">
-                        <span className="w-5 shrink-0 font-mono text-xs text-[#71717a] tabular-nums">
-                          {idx + 1}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-semibold text-[#f4f4f5]">
-                            {area.district}
-                          </div>
-                          <div className="truncate text-xs text-[#8a8a94]">
-                            {area.division} · latest {formatRelativeTime(area.latestUpdatedMs, nowMs)}
+                      {t.map.reportFirstHere}
+                    </button>
+                    {!demoMode && (
+                      <button
+                        type="button"
+                        onClick={() => setDemoMode(true)}
+                        className="w-full rounded-lg border border-[#32323c] bg-[#1e1e26] px-3 py-2 text-xs font-semibold text-[#d4d4d8] hover:text-white"
+                      >
+                        {t.map.turnOnDemo}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <ul className="divide-y divide-[#1f1f24]">
+                  {filteredClusters.slice(0, 25).map((area, idx) => (
+                    <li key={area.district}>
+                      <button
+                        type="button"
+                        onClick={() => flyToDistrict(area.district)}
+                        className="flex w-full items-center justify-between gap-3 rounded-md px-1.5 py-2.5 text-left transition-colors hover:bg-[#19191f]"
+                      >
+                        <div className="flex min-w-0 items-baseline gap-3">
+                          <span className="w-5 shrink-0 font-mono text-xs text-[#71717a] tabular-nums">
+                            {idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-semibold text-[#f4f4f5]">
+                              {locale === 'bn' ? area.bnName : area.district}
+                            </div>
+                            <div className="truncate text-xs text-[#8a8a94]">
+                              {area.division} · {formatRelativeTime(area.latestUpdatedMs, nowMs)}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      <span className="shrink-0 font-mono text-sm font-bold text-[#f59e0b] tabular-nums">
-                        {formatSouthAsianNumber(area.totalPotholes)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                        <span className="shrink-0 font-mono text-sm font-bold text-[#f59e0b] tabular-nums">
+                          {formatSouthAsianNumber(area.totalPotholes)}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </>
           ) : (
             <>
               <div className="mb-2.5 flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-white">
-                  {activeDistrictFilter ? `${activeDistrictFilter} spots` : 'Visible spots'}
+                  {activeDistrictFilter ? `${activeDistrictFilter}` : 'Visible spots'}
                 </span>
                 <button
                   type="button"
@@ -576,16 +625,16 @@ export function BangladeshPotholeMap({
                   className="inline-flex items-center gap-1 text-xs text-amber-400 hover:underline whitespace-nowrap"
                 >
                   <RotateCcw className="h-3 w-3" />
-                  All Bangladesh
+                  {t.map.allBangladesh}
                 </button>
               </div>
 
               <div className="mb-3 flex items-center gap-1 rounded-lg bg-[#19191e] p-1">
                 {(
                   [
-                    ['latest', 'Latest'],
-                    ['most', 'Most reported'],
-                    ['verify', 'Verify these'],
+                    ['latest', t.map.tabLatest],
+                    ['most', t.map.tabMost],
+                    ['verify', t.map.tabVerify],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -605,7 +654,7 @@ export function BangladeshPotholeMap({
 
               {zoomedSpots.length === 0 ? (
                 <div className="rounded-lg border border-[#24242b] bg-[#16161a] p-4 text-center text-xs text-[#9a9aa2]">
-                  No spots logged in this filter yet.
+                  {t.map.emptyFilter}
                   <button
                     type="button"
                     onClick={() => {
@@ -614,7 +663,7 @@ export function BangladeshPotholeMap({
                     }}
                     className="mt-2 block w-full rounded-md bg-[#f59e0b] py-1.5 font-semibold text-[#111113]"
                   >
-                    + Report first pothole here
+                    {t.map.reportFirstHere}
                   </button>
                 </div>
               ) : (
@@ -630,6 +679,7 @@ export function BangladeshPotholeMap({
                             : spot.severity === 'major'
                               ? 'border-red-500'
                               : 'border-amber-500';
+                    const hasRealPhoto = Boolean(spot.photoUrl || spot.photoPreview || spot.hasPhoto);
                     return (
                       <li key={spot.id}>
                         <button
@@ -647,13 +697,21 @@ export function BangladeshPotholeMap({
                             selectedPotholeId === spot.id ? 'bg-[#1d1d24]' : ''
                           }`}
                         >
-                          <div className="flex items-start gap-2.5 min-w-0">
+                          <div className="flex min-w-0 items-start gap-2.5">
                             <span
                               className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full border-2 bg-[#141417] ${ringColor}`}
                             />
                             <div className="min-w-0">
-                              <div className="truncate text-xs font-semibold text-white">
-                                {spot.roadName}
+                              <div className="flex items-center gap-1.5">
+                                <span className="truncate text-xs font-semibold text-white">
+                                  {spot.roadName}
+                                </span>
+                                {hasRealPhoto && (
+                                  <Camera
+                                    className="h-3 w-3 shrink-0 text-amber-400"
+                                    aria-label="Has photo"
+                                  />
+                                )}
                               </div>
                               <div className="truncate text-[11px] text-[#8a8a94]">
                                 <span className="capitalize">{spot.severity}</span> ·{' '}
@@ -677,8 +735,7 @@ export function BangladeshPotholeMap({
 
         {/* Sidebar Footer Disclaimer */}
         <div className="border-t border-[#222227] px-4 py-2.5 text-[11px] leading-relaxed text-[#71717a]">
-          Anonymous jolts & citizen pins from Bangladesh riders. Satire app, not affiliated with any
-          government office.
+          {t.map.sidebarDisclaimer}
         </div>
       </aside>
 
@@ -701,7 +758,7 @@ export function BangladeshPotholeMap({
           setFlyTarget({ lat: coords.lat, lng: coords.lng, zoom: 14, nonce: Date.now() });
           setReportStep('form');
         }}
-        onSubmitted={(record, syncedToCloud) => {
+        onSubmitted={(record, syncedToCloud, photoWarning) => {
           setReportModalOpen(false);
           setReportStep('choose');
           setPickedCoords(null);
@@ -710,15 +767,22 @@ export function BangladeshPotholeMap({
           setMapZoom(14);
           setFlyTarget({ lat: record.lat, lng: record.lng, zoom: 14, nonce: Date.now() });
           setStatusBanner(
-            syncedToCloud
-              ? `Pothole published live to ${record.district} map.`
-              : `Pothole pinned in ${record.district} (saved locally — sign in to publish globally).`
+            photoWarning
+              ? photoWarning
+              : syncedToCloud
+                ? `Pothole published live to ${record.district} map.`
+                : `Pothole pinned in ${record.district} (saved locally — enable Anonymous Auth or sign in with Google to sync globally).`
           );
-          setTimeout(() => setStatusBanner(null), 4500);
+          setTimeout(() => setStatusBanner(null), 5000);
         }}
       />
 
-      <AuthorityEmailModal draft={emailDraft} onClose={() => setEmailDraft(null)} />
+      <AuthorityEmailModal
+        draft={emailDraft}
+        onClose={() => setEmailDraft(null)}
+        contextDistrict={selectedPothole?.district}
+        contextRoadName={selectedPothole?.roadName}
+      />
     </div>
   );
 }

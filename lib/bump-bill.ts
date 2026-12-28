@@ -3,11 +3,24 @@ import {
   MINISTRY_CC_EMAIL,
   ROAD_AUTHORITIES,
   type BangladeshDistrict,
+  type CitizenIncidentRecord,
   type IncidentCategory,
   type PotholeRecord,
   type RoadAuthority,
   type Severity,
 } from './bangladesh-data';
+
+export const FIREBASE_STORAGE_URL_REGEX =
+  /^https:\/\/(firebasestorage\.googleapis\.com\/v0\/b\/[a-zA-Z0-9._-]+\/o\/[^\s"'<>]+|[a-zA-Z0-9._-]+\.firebasestorage\.app\/[^\s"'<>]+)$/;
+
+export function isValidFirebaseStorageUrl(url: string): boolean {
+  return (
+    typeof url === 'string' &&
+    url.length >= 12 &&
+    url.length <= 1024 &&
+    FIREBASE_STORAGE_URL_REGEX.test(url)
+  );
+}
 
 export const BUMP_TARIFF = {
   minor: 10,
@@ -283,7 +296,10 @@ export interface DistrictClusterSummary {
   spotCount: number;
 }
 
-export function aggregateDistrictStats(potholes: PotholeRecord[]): DistrictClusterSummary[] {
+export function aggregateDistrictStats(
+  potholes: PotholeRecord[],
+  includeDemoBase = false
+): DistrictClusterSummary[] {
   const byDistrict = new Map<string, PotholeRecord[]>();
   for (const p of potholes) {
     if (p.status === 'fixed') continue;
@@ -292,14 +308,20 @@ export function aggregateDistrictStats(potholes: PotholeRecord[]): DistrictClust
     byDistrict.set(p.district, list);
   }
 
-  return BANGLADESH_DISTRICTS.map((d) => {
+  const summaries: DistrictClusterSummary[] = [];
+
+  for (const d of BANGLADESH_DISTRICTS) {
     const spots = byDistrict.get(d.name) ?? [];
+    if (!includeDemoBase && spots.length === 0) {
+      continue;
+    }
+
     let extraPotholes = 0;
     let extraJolts = 0;
     let severeSpots = 0;
     let majorSpots = 0;
     let minorSpots = 0;
-    let latestUpdatedMs = Date.UTC(2026, 11, 27, 9, 0, 0);
+    let latestUpdatedMs = spots.length > 0 ? 0 : Date.UTC(2026, 11, 27, 9, 0, 0);
 
     for (const s of spots) {
       if (s.source !== 'seed') {
@@ -312,18 +334,25 @@ export function aggregateDistrictStats(potholes: PotholeRecord[]): DistrictClust
       if (s.updatedAtMs > latestUpdatedMs) latestUpdatedMs = s.updatedAtMs;
     }
 
-    const totalPotholes = d.basePotholes + extraPotholes;
-    const totalJolts = d.baseJolts + extraJolts;
+    const totalPotholes = includeDemoBase ? d.basePotholes + extraPotholes : spots.length;
+    const totalJolts = includeDemoBase
+      ? d.baseJolts + extraJolts
+      : spots.reduce((sum, s) => sum + s.hitCount, 0);
 
-    // Derive proportional severity distribution for donut ring
-    const spotSum = severeSpots + majorSpots + minorSpots;
-    const severeRatio = spotSum > 0 ? severeSpots / spotSum : 0.36;
-    const majorRatio = spotSum > 0 ? majorSpots / spotSum : 0.44;
-    const severeCount = Math.round(totalPotholes * severeRatio);
-    const majorCount = Math.round(totalPotholes * majorRatio);
-    const minorCount = Math.max(0, totalPotholes - severeCount - majorCount);
+    let severeCount = severeSpots;
+    let majorCount = majorSpots;
+    let minorCount = minorSpots;
 
-    return {
+    if (includeDemoBase) {
+      const spotSum = severeSpots + majorSpots + minorSpots;
+      const severeRatio = spotSum > 0 ? severeSpots / spotSum : 0.36;
+      const majorRatio = spotSum > 0 ? majorSpots / spotSum : 0.44;
+      severeCount = Math.round(totalPotholes * severeRatio);
+      majorCount = Math.round(totalPotholes * majorRatio);
+      minorCount = Math.max(0, totalPotholes - severeCount - majorCount);
+    }
+
+    summaries.push({
       district: d.name,
       bnName: d.bnName,
       division: d.division,
@@ -334,10 +363,68 @@ export function aggregateDistrictStats(potholes: PotholeRecord[]): DistrictClust
       severeCount,
       majorCount,
       minorCount,
-      latestUpdatedMs,
+      latestUpdatedMs: latestUpdatedMs || Date.UTC(2026, 11, 27, 9, 0, 0),
       spotCount: spots.length,
+    });
+  }
+
+  return summaries.sort((a, b) => b.totalPotholes - a.totalPotholes);
+}
+
+export interface SiteTotals {
+  totalPotholes: number;
+  totalJolts: number;
+  totalContributors: number;
+  totalPhotos: number;
+}
+
+export function computeSiteTotals(params: {
+  potholes: PotholeRecord[];
+  incidents: CitizenIncidentRecord[];
+  localOverrides: Record<string, { hitCountDelta: number }>;
+  demoMode: boolean;
+}): SiteTotals {
+  const { potholes, incidents, localOverrides, demoMode } = params;
+
+  if (!demoMode) {
+    const livePotholes = potholes.filter((p) => p.source !== 'seed');
+    const liveIncidents = incidents.filter((i) => i.source !== 'seed');
+    const totalJolts = livePotholes.reduce((sum, p) => sum + p.hitCount, 0);
+    const contributors = new Set<string>();
+    for (const p of livePotholes) {
+      if (p.reporterId) contributors.add(p.reporterId);
+    }
+    for (const i of liveIncidents) {
+      if (i.reporterId) contributors.add(i.reporterId);
+    }
+    const totalPhotos =
+      livePotholes.filter((p) => Boolean(p.photoUrl || p.photoPreview || p.hasPhoto)).length +
+      liveIncidents.filter((i) => Boolean(i.photoUrl || i.photoPreview || i.hasPhoto)).length;
+
+    return {
+      totalPotholes: livePotholes.length,
+      totalJolts,
+      totalContributors: contributors.size,
+      totalPhotos,
     };
-  }).sort((a, b) => b.totalPotholes - a.totalPotholes);
+  }
+
+  const basePotholes = BANGLADESH_DISTRICTS.reduce((sum, d) => sum + d.basePotholes, 0);
+  const baseJolts = BANGLADESH_DISTRICTS.reduce((sum, d) => sum + d.baseJolts, 0);
+  const addedPotholes = potholes.filter((p) => p.source !== 'seed').length;
+  const extraJolts =
+    potholes.filter((p) => p.source !== 'seed').reduce((sum, p) => sum + p.hitCount, 0) +
+    Object.values(localOverrides).reduce((sum, ov) => sum + ov.hitCountDelta, 0);
+  const realPhotoCount =
+    potholes.filter((p) => Boolean(p.photoUrl || p.photoPreview || p.hasPhoto)).length +
+    incidents.filter((i) => Boolean(i.photoUrl || i.photoPreview || i.hasPhoto)).length;
+
+  return {
+    totalPotholes: basePotholes + addedPotholes,
+    totalJolts: baseJolts + extraJolts,
+    totalContributors: 24812 + addedPotholes,
+    totalPhotos: realPhotoCount,
+  };
 }
 
 export interface ValidationResult {

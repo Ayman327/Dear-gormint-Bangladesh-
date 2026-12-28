@@ -14,8 +14,10 @@ import {
   type AuthorityEmailDraft,
 } from '@/lib/bump-bill';
 import { AuthorityEmailModal } from './AuthorityEmailModal';
+import { useDearGormintData } from './DataProvider';
 
 export function BumpBillShowcase() {
+  const { t } = useDearGormintData();
   const [presetId, setPresetId] = useState(SAMPLE_RIDE_PRESETS[0].id);
   const preset = useMemo(
     () => SAMPLE_RIDE_PRESETS.find((p) => p.id === presetId) ?? SAMPLE_RIDE_PRESETS[0],
@@ -70,15 +72,14 @@ export function BumpBillShowcase() {
             className="text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl"
             style={{ textWrap: 'balance' }}
           >
-            Every pothole
+            {t.bumpBill.headlineLine1}
             <br />
-            has a <span className="text-[#f59e0b]">price.</span>
+            {t.bumpBill.headlinePrefix}
+            <span className="text-[#f59e0b]">{t.bumpBill.headlineAccent}</span>
           </h2>
 
           <p className="mt-5 max-w-xl text-base leading-relaxed text-[#a8a8b2]">
-            You pay road tax. The road pays you back in jolts. Dear Gormint BD counts every{' '}
-            <span className="text-white">jhatka</span> on your daily commute and turns it into an
-            itemised BDT invoice for the exact city corporation or highway office.
+            {t.bumpBill.description}
           </p>
 
           {/* 3-stat ride highlight matching deargormint.com */}
@@ -87,27 +88,25 @@ export function BumpBillShowcase() {
               <div className="font-mono text-2xl font-bold text-[#f59e0b] tabular-nums sm:text-3xl">
                 {preset.distanceKm.toFixed(1)} km
               </div>
-              <div className="mt-0.5 text-xs text-[#8a8a94]">one office ride</div>
+              <div className="mt-0.5 text-xs text-[#8a8a94]">{t.bumpBill.oneOfficeRide}</div>
             </div>
             <div>
               <div className="font-mono text-2xl font-bold text-[#f59e0b] tabular-nums sm:text-3xl">
                 {bill.totalJolts}
               </div>
-              <div className="mt-0.5 text-xs text-[#8a8a94]">jolts</div>
+              <div className="mt-0.5 text-xs text-[#8a8a94]">{t.bumpBill.jolts}</div>
             </div>
             <div>
               <div className="font-mono text-2xl font-bold text-[#f59e0b] tabular-nums sm:text-3xl">
                 {formatBdt(bill.totalBdt)}
               </div>
-              <div className="mt-0.5 text-xs text-[#8a8a94]">billed</div>
+              <div className="mt-0.5 text-xs text-[#8a8a94]">{t.bumpBill.billed}</div>
             </div>
           </div>
 
           {/* Interactive Bangladesh Route Presets */}
           <div className="mt-8">
-            <div className="text-xs font-medium text-[#8a8a94]">
-              Try a Bangladesh commute route
-            </div>
+            <div className="text-xs font-medium text-[#8a8a94]">{t.bumpBill.tryRoute}</div>
             <div className="mt-2.5 flex flex-wrap gap-2">
               {SAMPLE_RIDE_PRESETS.map((item) => {
                 const active = item.id === presetId;
@@ -174,13 +173,13 @@ export function BumpBillShowcase() {
               className="inline-flex items-center gap-2 rounded-full bg-[#f59e0b] px-5 py-2.5 text-sm font-bold text-[#111113] transition-colors hover:bg-[#fbbf24] whitespace-nowrap"
             >
               <Mail className="h-4 w-4" />
-              Draft invoice email
+              {t.bumpBill.draftInvoice}
             </button>
             <Link
               href="/map"
               className="inline-flex items-center rounded-full border border-[#f59e0b]/45 px-5 py-2.5 text-sm font-semibold text-[#fbbf24] transition-colors hover:bg-[#f59e0b]/10 whitespace-nowrap"
             >
-              Bangladesh pothole map
+              {t.bumpBill.openMap}
             </Link>
           </div>
         </div>
@@ -188,10 +187,8 @@ export function BumpBillShowcase() {
         {/* Right: Crisp white receipt phone card (signature deargormint.com visual anchor) */}
         <div className="flex justify-center lg:justify-end">
           <div className="w-full max-w-[330px] rounded-[28px] border-[6px] border-[#1f1f24] bg-white p-6 text-[#18181b] shadow-2xl">
-            <div className="text-xs font-medium text-[#71717a]">
-              Dear Gormint BD · Ride report
-            </div>
-            <div className="mt-1 text-base font-bold text-[#18181b]">The bump bill</div>
+            <div className="text-xs font-medium text-[#71717a]">{t.bumpBill.cardHeader}</div>
+            <div className="mt-1 text-base font-bold text-[#18181b]">{t.bumpBill.cardTitle}</div>
 
             <motion.div
               key={bill.totalBdt}
@@ -204,14 +201,14 @@ export function BumpBillShowcase() {
             </motion.div>
 
             <div className="mt-1 text-xs text-[#71717a]">
-              {preset.distanceKm.toFixed(1)} km · {bill.totalJolts} jolts · {preset.district}
+              {preset.distanceKm.toFixed(1)} km · {bill.totalJolts} {t.bumpBill.jolts} · {preset.district}
             </div>
             <div className="mt-0.5 truncate text-[11px] text-[#71717a]">{preset.label}</div>
 
             <div className="mt-5 divide-y divide-[#ececef] border-t border-[#ececef] text-sm">
               <div className="flex items-center justify-between py-2.5">
                 <span className="font-medium text-purple-700">
-                  Severe impact ({bill.severeCount})
+                  {t.map.severe} ({bill.severeCount})
                 </span>
                 <span className="font-mono font-semibold text-[#18181b] tabular-nums">
                   {formatBdt(bill.severeTotal)}
@@ -219,7 +216,7 @@ export function BumpBillShowcase() {
               </div>
               <div className="flex items-center justify-between py-2.5">
                 <span className="font-medium text-red-600">
-                  Major impact ({bill.majorCount})
+                  {t.map.major} ({bill.majorCount})
                 </span>
                 <span className="font-mono font-semibold text-[#18181b] tabular-nums">
                   {formatBdt(bill.majorTotal)}
@@ -227,14 +224,14 @@ export function BumpBillShowcase() {
               </div>
               <div className="flex items-center justify-between py-2.5">
                 <span className="font-medium text-amber-700">
-                  Minor impact ({bill.minorCount})
+                  {t.map.minor} ({bill.minorCount})
                 </span>
                 <span className="font-mono font-semibold text-[#18181b] tabular-nums">
                   {formatBdt(bill.minorTotal)}
                 </span>
               </div>
               <div className="flex items-center justify-between py-2.5">
-                <span className="text-[#3f3f46]">Bad-stretch surcharge</span>
+                <span className="text-[#3f3f46]">{t.bumpBill.surcharge}</span>
                 <span className="font-mono font-semibold text-[#18181b] tabular-nums">
                   {formatBdt(bill.surchargeAmount)}
                 </span>
@@ -243,13 +240,18 @@ export function BumpBillShowcase() {
 
             <div className="mt-4 flex items-center justify-between border-t border-dashed border-[#d4d4d8] pt-3 font-mono text-[11px] text-[#71717a]">
               <span>ID: {reportCode}</span>
-              <span>Satire receipt</span>
+              <span>{t.bumpBill.satireReceipt}</span>
             </div>
           </div>
         </div>
       </div>
 
-      <AuthorityEmailModal draft={emailDraft} onClose={() => setEmailDraft(null)} />
+      <AuthorityEmailModal
+        draft={emailDraft}
+        onClose={() => setEmailDraft(null)}
+        contextDistrict={preset.district}
+        contextRoadName={preset.label}
+      />
     </section>
   );
 }

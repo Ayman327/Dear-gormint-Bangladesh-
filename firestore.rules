@@ -13,8 +13,20 @@ service cloud.firestore {
     function isVerifiedUser() {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
+    function isAnonymousUser() {
+      return isSignedIn() && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+    function isContributor() {
+      return isVerifiedUser() || isAnonymousUser();
+    }
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidPhotoUrl(url) {
+      return url is string
+        && url.size() >= 12
+        && url.size() <= 1024
+        && url.matches('^https://(firebasestorage\\.googleapis\\.com/v0/b/[a-zA-Z0-9._-]+/o/[^\\s"\'<>]+|[a-zA-Z0-9._-]+\\.firebasestorage\\.app/[^\\s"\'<>]+)$');
     }
     function isAdmin() {
       return isVerifiedUser() && (
@@ -35,7 +47,7 @@ service cloud.firestore {
           'reporterId', 'district', 'division', 'roadName',
           'lat', 'lng', 'severity', 'status', 'authorityCode',
           'hitCount', 'stillThereVotes', 'fixedVotes', 'hasPhoto',
-          'notes', 'isPublic', 'createdAt', 'updatedAt'
+          'photoUrl', 'notes', 'isPublic', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.reporterId)
         && data.district is string && data.district.size() >= 2 && data.district.size() <= 64
@@ -50,6 +62,7 @@ service cloud.firestore {
         && data.stillThereVotes is int && data.stillThereVotes >= 0 && data.stillThereVotes <= 100000
         && data.fixedVotes is int && data.fixedVotes >= 0 && data.fixedVotes <= 100000
         && data.hasPhoto is bool
+        && (!('photoUrl' in data) || isValidPhotoUrl(data.photoUrl))
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400))
         && data.isPublic is bool && data.isPublic == true
         && data.createdAt is timestamp
@@ -66,7 +79,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'reporterId', 'title', 'description', 'category',
           'district', 'division', 'roadName', 'anonymous',
-          'reporterAlias', 'upvotes', 'isPublic', 'createdAt', 'updatedAt'
+          'reporterAlias', 'upvotes', 'hasPhoto', 'photoUrl',
+          'isPublic', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.reporterId)
         && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
@@ -78,6 +92,8 @@ service cloud.firestore {
         && data.anonymous is bool
         && data.reporterAlias is string && data.reporterAlias.size() >= 2 && data.reporterAlias.size() <= 60
         && data.upvotes is int && data.upvotes >= 0 && data.upvotes <= 100000
+        && (!('hasPhoto' in data) || data.hasPhoto is bool)
+        && (!('photoUrl' in data) || isValidPhotoUrl(data.photoUrl))
         && data.isPublic is bool && data.isPublic == true
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -108,12 +124,12 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // Public crowd-sourced Bangladesh potholes (zero PII)
+    // Public crowd-sourced Bangladesh potholes (zero PII; supports Verified Google + Firebase Anonymous Auth)
     match /potholes/{potholeId} {
       allow get: if isValidId(potholeId) && resource.data.isPublic == true;
       allow list: if resource.data.isPublic == true;
 
-      allow create: if isVerifiedUser()
+      allow create: if isContributor()
         && isValidId(potholeId)
         && isValidPothole(incoming())
         && incoming().reporterId == request.auth.uid
@@ -124,7 +140,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedUser()
+      allow update: if isContributor()
         && isValidId(potholeId)
         && isValidPothole(incoming())
         && incoming().reporterId == existing().reporterId
@@ -159,15 +175,15 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if isValidId(potholeId) && (isAdmin() || (isVerifiedUser() && existing().reporterId == request.auth.uid));
+      allow delete: if isValidId(potholeId) && (isAdmin() || (isContributor() && existing().reporterId == request.auth.uid));
     }
 
-    // Public Citizen Reporter incident feed (zero PII)
+    // Public Citizen Reporter incident feed (zero PII; supports Verified Google + Firebase Anonymous Auth)
     match /incidents/{incidentId} {
       allow get: if isValidId(incidentId) && resource.data.isPublic == true;
       allow list: if resource.data.isPublic == true;
 
-      allow create: if isVerifiedUser()
+      allow create: if isContributor()
         && isValidId(incidentId)
         && isValidIncident(incoming())
         && incoming().reporterId == request.auth.uid
@@ -175,7 +191,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedUser()
+      allow update: if isContributor()
         && isValidId(incidentId)
         && isValidIncident(incoming())
         && incoming().reporterId == existing().reporterId
@@ -190,10 +206,10 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if isValidId(incidentId) && (isAdmin() || (isVerifiedUser() && existing().reporterId == request.auth.uid));
+      allow delete: if isValidId(incidentId) && (isAdmin() || (isContributor() && existing().reporterId == request.auth.uid));
     }
 
-    // Private per-user bump-bill ride history
+    // Private per-user bump-bill ride history (strictly verified users only)
     match /rides/{rideId} {
       allow get: if isVerifiedUser() && isValidId(rideId) && resource.data.ownerId == request.auth.uid;
       allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;

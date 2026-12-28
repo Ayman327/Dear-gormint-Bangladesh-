@@ -57,6 +57,12 @@
         "hasPhoto": {
           "type": "boolean"
         },
+        "photoUrl": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 1024,
+          "pattern": "^https://(firebasestorage\\.googleapis\\.com/v0/b/[a-zA-Z0-9._-]+/o/[^\\s\"'<>]+|[a-zA-Z0-9._-]+\\.firebasestorage\\.app/[^\\s\"'<>]+)$"
+        },
         "notes": {
           "type": "string",
           "maxLength": 400
@@ -142,6 +148,15 @@
         },
         "upvotes": {
           "type": "number"
+        },
+        "hasPhoto": {
+          "type": "boolean"
+        },
+        "photoUrl": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 1024,
+          "pattern": "^https://(firebasestorage\\.googleapis\\.com/v0/b/[a-zA-Z0-9._-]+/o/[^\\s\"'<>]+|[a-zA-Z0-9._-]+\\.firebasestorage\\.app/[^\\s\"'<>]+)$"
         },
         "isPublic": {
           "type": "boolean"

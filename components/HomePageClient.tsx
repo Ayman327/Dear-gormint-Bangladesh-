@@ -56,7 +56,7 @@ const TICKER_ITEMS = [
 ];
 
 export function HomePageClient() {
-  const { totals } = useDearGormintData();
+  const { totals, demoMode, setDemoMode, t } = useDearGormintData();
   const [reportOpen, setReportOpen] = useState(false);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
@@ -69,7 +69,7 @@ export function HomePageClient() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0f0f10] text-[#eaeaea]">
+    <div className="min-h-screen bg-[#0f0f10] pb-16 text-[#eaeaea] md:pb-0">
       <SiteHeader onReportClick={openReportFlow} />
 
       <main>
@@ -87,10 +87,10 @@ export function HomePageClient() {
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm font-bold leading-snug text-white">
-                    Citizen reporter · Bangladesh
+                    {t.hero.reporterBannerTitle}
                   </div>
                   <div className="truncate text-xs text-white/90">
-                    Share road hazards, craters & waterlogging · anonymous by default
+                    {t.hero.reporterBannerSubtitle}
                   </div>
                 </div>
               </div>
@@ -99,10 +99,10 @@ export function HomePageClient() {
 
             <div className="mt-2.5 flex flex-wrap items-center gap-5 px-1 text-xs font-semibold text-[#f59e0b]">
               <Link href="/reporter?new=1" className="hover:text-[#fbbf24] hover:underline">
-                Report an incident
+                {t.hero.reportIncidentLink}
               </Link>
               <Link href="/reporter" className="hover:text-[#fbbf24] hover:underline">
-                Browse community reports
+                {t.hero.browseReportsLink}
               </Link>
             </div>
           </div>
@@ -110,19 +110,16 @@ export function HomePageClient() {
           {/* Primary Hero Row */}
           <div className="mt-6 flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
             <div className="max-w-2xl">
-              <p className="text-sm font-semibold text-[#f59e0b]">
-                Dear Government · Dear Gormint BD
-              </p>
+              <p className="text-sm font-semibold text-[#f59e0b]">{t.hero.eyebrow}</p>
               <h1
                 className="mt-1.5 text-4xl font-extrabold tracking-tight text-white sm:text-5xl"
                 style={{ textWrap: 'balance' }}
               >
-                Every pothole has a <span className="text-[#f59e0b]">price.</span>
+                {t.hero.headlinePrefix}
+                <span className="text-[#f59e0b]">{t.hero.headlineAccent}</span>
               </h1>
               <p className="mt-3 text-base leading-relaxed text-[#a8a8b2]">
-                Bangladesh&apos;s live pothole map, built by riders. Report a crater across all 64
-                districts right here, calculate your BDT bump bill, and draft a complaint to the
-                exact road office.
+                {t.hero.subheadline}
               </p>
             </div>
 
@@ -133,21 +130,21 @@ export function HomePageClient() {
                 className="inline-flex items-center gap-2 rounded-full bg-[#f59e0b] px-6 py-3 text-sm font-bold text-[#111113] shadow-lg transition-colors hover:bg-[#fbbf24] whitespace-nowrap"
               >
                 <Plus className="h-4 w-4 stroke-[2.5]" />
-                Report a pothole
+                {t.hero.ctaReport}
               </button>
               <Link
                 href="/map"
                 className="inline-flex items-center gap-2 rounded-full border border-[#2f2f36] bg-[#18181c] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#23232a] whitespace-nowrap"
               >
                 <MapPin className="h-4 w-4 text-[#f59e0b]" />
-                Full-screen map
+                {t.hero.ctaFullMap}
               </Link>
             </div>
           </div>
 
-          {/* Live National Stats Strip */}
+          {/* Live / Demo National Stats Strip */}
           <div className="mt-9 flex flex-wrap items-end justify-between gap-6 border-t border-[#1e1e23] pt-6">
-            <div className="flex flex-wrap items-baseline gap-x-10 gap-y-4">
+            <div className="flex flex-wrap items-baseline gap-x-8 gap-y-4">
               <div>
                 <div
                   data-testid="stat-total-potholes"
@@ -155,7 +152,7 @@ export function HomePageClient() {
                 >
                   {formatSouthAsianNumber(totals.totalPotholes)}
                 </div>
-                <div className="mt-0.5 text-xs text-[#9a9aa2]">potholes mapped</div>
+                <div className="mt-0.5 text-xs text-[#9a9aa2]">{t.hero.statPotholes}</div>
               </div>
               <div>
                 <div
@@ -164,7 +161,7 @@ export function HomePageClient() {
                 >
                   {formatSouthAsianNumber(totals.totalJolts)}
                 </div>
-                <div className="mt-0.5 text-xs text-[#9a9aa2]">jolts reported</div>
+                <div className="mt-0.5 text-xs text-[#9a9aa2]">{t.hero.statJolts}</div>
               </div>
               <div>
                 <div
@@ -173,17 +170,65 @@ export function HomePageClient() {
                 >
                   {formatSouthAsianNumber(totals.totalContributors)}
                 </div>
-                <div className="mt-0.5 text-xs text-[#9a9aa2]">contributors</div>
+                <div className="mt-0.5 text-xs text-[#9a9aa2]">{t.hero.statContributors}</div>
+              </div>
+              <div>
+                <div
+                  data-testid="stat-total-photos"
+                  className="font-mono text-2xl font-bold text-[#f59e0b] tabular-nums sm:text-3xl"
+                >
+                  {formatSouthAsianNumber(totals.totalPhotos)}
+                </div>
+                <div className="mt-0.5 text-xs text-[#9a9aa2]">{t.hero.statPhotos}</div>
               </div>
             </div>
 
-            <Link
-              href="/map"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#f59e0b] transition-colors hover:text-[#fbbf24] whitespace-nowrap"
-            >
-              Open full-screen map
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Clearly Labeled Live vs Demo Mode Toggle */}
+              <div
+                role="group"
+                aria-label="Stats data mode"
+                className="inline-flex items-center rounded-full border border-[#2a2a32] bg-[#15151a] p-0.5 text-xs font-semibold"
+              >
+                <button
+                  type="button"
+                  data-testid="toggle-live-mode"
+                  aria-pressed={!demoMode}
+                  title={t.mode.liveTooltip}
+                  onClick={() => setDemoMode(false)}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors whitespace-nowrap ${
+                    !demoMode
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'text-[#9a9aa2] hover:text-white'
+                  }`}
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  {t.mode.liveLabel}
+                </button>
+                <button
+                  type="button"
+                  data-testid="toggle-demo-mode"
+                  aria-pressed={demoMode}
+                  title={t.mode.demoTooltip}
+                  onClick={() => setDemoMode(true)}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors whitespace-nowrap ${
+                    demoMode
+                      ? 'bg-[#f59e0b] text-[#111113]'
+                      : 'text-[#9a9aa2] hover:text-white'
+                  }`}
+                >
+                  {t.mode.demoLabel}
+                </button>
+              </div>
+
+              <Link
+                href="/map"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#f59e0b] transition-colors hover:text-[#fbbf24] whitespace-nowrap"
+              >
+                {t.hero.openFullMap}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
 
           {/* Live Embedded Bangladesh Map */}
