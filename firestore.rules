@@ -1,0 +1,218 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened primitives
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'aymantwo1198913@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprint: PotholeReport
+    function isValidPothole(data) {
+      return data.keys().hasAll([
+          'reporterId', 'district', 'division', 'roadName',
+          'lat', 'lng', 'severity', 'status', 'authorityCode',
+          'hitCount', 'stillThereVotes', 'fixedVotes', 'hasPhoto',
+          'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reporterId', 'district', 'division', 'roadName',
+          'lat', 'lng', 'severity', 'status', 'authorityCode',
+          'hitCount', 'stillThereVotes', 'fixedVotes', 'hasPhoto',
+          'notes', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.reporterId)
+        && data.district is string && data.district.size() >= 2 && data.district.size() <= 64
+        && data.division is string && data.division.size() >= 2 && data.division.size() <= 32
+        && data.roadName is string && data.roadName.size() >= 2 && data.roadName.size() <= 140
+        && data.lat is number && data.lat >= 20.3 && data.lat <= 26.8
+        && data.lng is number && data.lng >= 88.0 && data.lng <= 92.8
+        && data.severity in ['minor', 'major', 'severe']
+        && data.status in ['active', 'stale', 'fixed']
+        && data.authorityCode is string && data.authorityCode.size() >= 2 && data.authorityCode.size() <= 24
+        && data.hitCount is int && data.hitCount >= 1 && data.hitCount <= 100000
+        && data.stillThereVotes is int && data.stillThereVotes >= 0 && data.stillThereVotes <= 100000
+        && data.fixedVotes is int && data.fixedVotes >= 0 && data.fixedVotes <= 100000
+        && data.hasPhoto is bool
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400))
+        && data.isPublic is bool && data.isPublic == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: CitizenIncident
+    function isValidIncident(data) {
+      return data.keys().hasAll([
+          'reporterId', 'title', 'description', 'category',
+          'district', 'division', 'roadName', 'anonymous',
+          'reporterAlias', 'upvotes', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reporterId', 'title', 'description', 'category',
+          'district', 'division', 'roadName', 'anonymous',
+          'reporterAlias', 'upvotes', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.reporterId)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 600
+        && data.category in ['crater', 'waterlogging', 'manhole', 'construction', 'streetlight']
+        && data.district is string && data.district.size() >= 2 && data.district.size() <= 64
+        && data.division is string && data.division.size() >= 2 && data.division.size() <= 32
+        && data.roadName is string && data.roadName.size() >= 2 && data.roadName.size() <= 140
+        && data.anonymous is bool
+        && data.reporterAlias is string && data.reporterAlias.size() >= 2 && data.reporterAlias.size() <= 60
+        && data.upvotes is int && data.upvotes >= 0 && data.upvotes <= 100000
+        && data.isPublic is bool && data.isPublic == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: RideReport
+    function isValidRide(data) {
+      return data.keys().hasAll([
+          'ownerId', 'reportCode', 'routeLabel', 'district',
+          'distanceKm', 'minorCount', 'majorCount', 'severeCount',
+          'totalBdt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'reportCode', 'routeLabel', 'district',
+          'distanceKm', 'minorCount', 'majorCount', 'severeCount',
+          'totalBdt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.reportCode is string && data.reportCode.size() >= 4 && data.reportCode.size() <= 32
+        && data.routeLabel is string && data.routeLabel.size() >= 2 && data.routeLabel.size() <= 120
+        && data.district is string && data.district.size() >= 2 && data.district.size() <= 64
+        && data.distanceKm is number && data.distanceKm >= 0.1 && data.distanceKm <= 5000
+        && data.minorCount is int && data.minorCount >= 0 && data.minorCount <= 5000
+        && data.majorCount is int && data.majorCount >= 0 && data.majorCount <= 5000
+        && data.severeCount is int && data.severeCount >= 0 && data.severeCount <= 5000
+        && data.totalBdt is int && data.totalBdt >= 0 && data.totalBdt <= 10000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Public crowd-sourced Bangladesh potholes (zero PII)
+    match /potholes/{potholeId} {
+      allow get: if isValidId(potholeId) && resource.data.isPublic == true;
+      allow list: if resource.data.isPublic == true;
+
+      allow create: if isVerifiedUser()
+        && isValidId(potholeId)
+        && isValidPothole(incoming())
+        && incoming().reporterId == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().hitCount == 1
+        && incoming().stillThereVotes == 1
+        && incoming().fixedVotes == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(potholeId)
+        && isValidPothole(incoming())
+        && incoming().reporterId == existing().reporterId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'fixed' && (
+              // Action: Confirm pothole is still there (+1 hit & vote)
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['hitCount', 'stillThereVotes', 'status', 'updatedAt'])
+                && incoming().hitCount == existing().hitCount + 1
+                && incoming().stillThereVotes == existing().stillThereVotes + 1
+                && incoming().status == 'active'
+              ) ||
+              // Action: Vote fixed (transitions to fixed at >= 3 votes)
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['fixedVotes', 'status', 'updatedAt'])
+                && incoming().fixedVotes == existing().fixedVotes + 1
+                && (
+                  (incoming().fixedVotes >= 3 && incoming().status == 'fixed') ||
+                  (incoming().fixedVotes < 3 && incoming().status == existing().status)
+                )
+              ) ||
+              // Action: Original reporter updates notes or severity
+              (
+                existing().reporterId == request.auth.uid
+                && incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'severity', 'updatedAt'])
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(potholeId) && (isAdmin() || (isVerifiedUser() && existing().reporterId == request.auth.uid));
+    }
+
+    // Public Citizen Reporter incident feed (zero PII)
+    match /incidents/{incidentId} {
+      allow get: if isValidId(incidentId) && resource.data.isPublic == true;
+      allow list: if resource.data.isPublic == true;
+
+      allow create: if isVerifiedUser()
+        && isValidId(incidentId)
+        && isValidIncident(incoming())
+        && incoming().reporterId == request.auth.uid
+        && incoming().upvotes == 1
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(incidentId)
+        && isValidIncident(incoming())
+        && incoming().reporterId == existing().reporterId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            // Action: Upvote citizen report (+1)
+            incoming().diff(existing()).affectedKeys().hasOnly(['upvotes', 'updatedAt'])
+            && incoming().upvotes == existing().upvotes + 1
+          )
+        );
+
+      allow delete: if isValidId(incidentId) && (isAdmin() || (isVerifiedUser() && existing().reporterId == request.auth.uid));
+    }
+
+    // Private per-user bump-bill ride history
+    match /rides/{rideId} {
+      allow get: if isVerifiedUser() && isValidId(rideId) && resource.data.ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(rideId)
+        && isValidRide(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(rideId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Admin registry (read-only by self)
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, write: if false;
+    }
+  }
+}

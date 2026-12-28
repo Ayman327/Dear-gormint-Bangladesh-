@@ -1,0 +1,6 @@
+{
+  "name": "Dear Gormint BD",
+  "description": "Bangladesh's live crowd-sourced pothole map, bump bill calculator, road authority complaint drafter, and citizen reporter.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

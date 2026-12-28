@@ -1,0 +1,253 @@
+{
+  "entities": {
+    "PotholeReport": {
+      "title": "PotholeReport",
+      "description": "A crowd-sourced pothole location and severity report on Bangladesh roads.",
+      "type": "object",
+      "properties": {
+        "reporterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "division": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "roadName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["minor", "major", "severe"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "stale", "fixed"]
+        },
+        "authorityCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "hitCount": {
+          "type": "number"
+        },
+        "stillThereVotes": {
+          "type": "number"
+        },
+        "fixedVotes": {
+          "type": "number"
+        },
+        "hasPhoto": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reporterId",
+        "district",
+        "division",
+        "roadName",
+        "lat",
+        "lng",
+        "severity",
+        "status",
+        "authorityCode",
+        "hitCount",
+        "stillThereVotes",
+        "fixedVotes",
+        "hasPhoto",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CitizenIncident": {
+      "title": "CitizenIncident",
+      "description": "An anonymous-by-default civic road hazard report posted to the Bangladesh Citizen Reporter feed.",
+      "type": "object",
+      "properties": {
+        "reporterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 600
+        },
+        "category": {
+          "type": "string",
+          "enum": ["crater", "waterlogging", "manhole", "construction", "streetlight"]
+        },
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "division": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "roadName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "anonymous": {
+          "type": "boolean"
+        },
+        "reporterAlias": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "upvotes": {
+          "type": "number"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reporterId",
+        "title",
+        "description",
+        "category",
+        "district",
+        "division",
+        "roadName",
+        "anonymous",
+        "reporterAlias",
+        "upvotes",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RideReport": {
+      "title": "RideReport",
+      "description": "A user's private saved ride bump-bill summary and jolt counts.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reportCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32
+        },
+        "routeLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "distanceKm": {
+          "type": "number"
+        },
+        "minorCount": {
+          "type": "number"
+        },
+        "majorCount": {
+          "type": "number"
+        },
+        "severeCount": {
+          "type": "number"
+        },
+        "totalBdt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "reportCode",
+        "routeLabel",
+        "district",
+        "distanceKm",
+        "minorCount",
+        "majorCount",
+        "severeCount",
+        "totalBdt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/potholes/{potholeId}": {
+      "schema": { "$ref": "#/entities/PotholeReport" },
+      "description": "Public Bangladesh crowd-sourced pothole reports with severity, verification votes, and road authority mapping."
+    },
+    "/incidents/{incidentId}": {
+      "schema": { "$ref": "#/entities/CitizenIncident" },
+      "description": "Public anonymous-by-default civic road hazard incident feed."
+    },
+    "/rides/{rideId}": {
+      "schema": { "$ref": "#/entities/RideReport" },
+      "description": "Private user-owned bump-bill ride history reports."
+    }
+  }
+}
